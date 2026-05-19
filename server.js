@@ -11,7 +11,8 @@ app.use(express.json({ limit: '20mb' }));
 
 // --- Unified Schemas & Models ---
 const UserSchema = new mongoose.Schema({
-  email: { type: String, required: true, unique: true },
+  email: { type: String, unique: true, sparse: true },
+  mobile: { type: String, unique: true, sparse: true },
   password: { type: String, required: true },
   name: { type: String },
   profileImage: { type: String },
@@ -32,18 +33,69 @@ const MessageSchema = new mongoose.Schema({
 const Message = mongoose.models.Message || mongoose.model('Message', MessageSchema);
 
 // --- Auth Routes ---
+const otps = new Map(); // Store OTPs in memory for development
+
+app.post('/api/send-otp', async (req, res) => {
+  try {
+    const identifier = req.body.identifier?.toLowerCase().trim();
+    if (!identifier) return res.status(400).json({ error: 'Email or mobile required' });
+
+    const isEmail = identifier.includes('@');
+    const query = isEmail ? { email: identifier } : { mobile: identifier };
+
+    const user = await User.findOne(query);
+    if (!user) {
+      return res.status(404).json({ error: 'User not found. Please sign up first.' });
+    }
+
+    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    otps.set(identifier, { otp, expires: Date.now() + 10 * 60 * 1000 });
+
+    console.log(`[DEV] OTP generated for ${identifier}: ${otp}`);
+    res.json({ message: 'OTP sent successfully', devOtp: otp });
+  } catch (error) {
+    console.error('Send OTP error:', error);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
 app.post('/api/login', async (req, res) => {
   try {
-    const rawEmail = req.body.email;
+    const rawIdentifier = req.body.identifier;
+    const identifier = rawIdentifier?.toLowerCase().trim();
+
+    if (req.body.useOtp) {
+      const otp = req.body.otp?.trim();
+      console.log(`--- OTP Login Attempt --- for [${identifier}]`);
+      
+      const record = otps.get(identifier);
+      if (!record || record.otp !== otp || record.expires < Date.now()) {
+        console.log(`Result: Invalid or expired OTP`);
+        return res.status(401).json({ error: 'Invalid or expired OTP' });
+      }
+      
+      otps.delete(identifier); // Clean up
+      
+      const isEmail = identifier.includes('@');
+      const query = isEmail ? { email: identifier } : { mobile: identifier };
+      const user = await User.findOne(query);
+      if (!user) return res.status(404).json({ error: 'User not found' });
+      
+      console.log(`Result: SUCCESS (OTP)`);
+      return res.json({ 
+        user: { id: user._id, email: user.email, mobile: user.mobile, name: user.name, profileImage: user.profileImage } 
+      });
+    }
+
     const rawPassword = req.body.password;
-    
-    const email = rawEmail?.toLowerCase().trim();
     const password = rawPassword?.trim();
 
-    console.log(`--- Login Attempt ---`);
-    console.log(`Email: [${email}]`);
+    console.log(`--- Password Login Attempt ---`);
+    console.log(`Identifier: [${identifier}]`);
     
-    const user = await User.findOne({ email });
+    const isEmail = identifier.includes('@');
+    const query = isEmail ? { email: identifier } : { mobile: identifier };
+    const user = await User.findOne(query);
     if (!user) {
       console.log(`Result: User not found`);
       return res.status(401).json({ error: 'User not found' });
@@ -53,14 +105,12 @@ app.post('/api/login', async (req, res) => {
     
     if (user.password !== password) {
       console.log(`Result: Password mismatch`);
-      console.log(`Provided: [${password}]`);
-      // For security we don't log the stored password, but we verify the comparison
       return res.status(401).json({ error: 'Invalid password' });
     }
 
     console.log(`Result: SUCCESS`);
     res.json({ 
-      user: { id: user._id, email: user.email, name: user.name, profileImage: user.profileImage } 
+      user: { id: user._id, email: user.email, mobile: user.mobile, name: user.name, profileImage: user.profileImage } 
     });
   } catch (error) {
     console.error('Login error:', error);
@@ -70,16 +120,24 @@ app.post('/api/login', async (req, res) => {
 
 app.post('/api/signup', async (req, res) => {
   try {
-    const email = req.body.email?.toLowerCase().trim();
+    const identifier = req.body.identifier?.toLowerCase().trim();
     const password = req.body.password?.trim();
 
-    const existingUser = await User.findOne({ email });
+    const isEmail = identifier.includes('@');
+    const query = isEmail ? { email: identifier } : { mobile: identifier };
+
+    const existingUser = await User.findOne(query);
     if (existingUser) {
       return res.status(400).json({ error: 'User already exists' });
     }
-    const newUser = await User.create({ email, password });
+    
+    const newUserObj = { password };
+    if (isEmail) newUserObj.email = identifier;
+    else newUserObj.mobile = identifier;
+
+    const newUser = await User.create(newUserObj);
     res.json({ 
-      user: { id: newUser._id, email: newUser.email, name: newUser.name, profileImage: newUser.profileImage } 
+      user: { id: newUser._id, email: newUser.email, mobile: newUser.mobile, name: newUser.name, profileImage: newUser.profileImage } 
     });
   } catch (error) {
     console.error('Signup error:', error);

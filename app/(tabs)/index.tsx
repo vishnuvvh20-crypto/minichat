@@ -32,16 +32,58 @@ import { ScrollView, KeyboardAvoidingView } from 'react-native';
 
 function AuthScreen({ login }: { login: Function }) {
   const [isLogin, setIsLogin] = useState(true);
-  const [email, setEmail] = useState('');
+  const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
+  const [otp, setOtp] = useState('');
+  const [showOtp, setShowOtp] = useState(false);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
   const [errorDetails, setErrorDetails] = useState('');
   const colorScheme = useColorScheme();
 
+  const handleSendOtp = async () => {
+    if (!identifier) {
+      setMessage('Please enter your email or mobile to receive an OTP');
+      return;
+    }
+    setLoading(true);
+    setMessage('');
+    setErrorDetails('');
+
+    try {
+      const apiUrl = Platform.OS === 'web'
+        ? window.location.origin
+        : process.env.EXPO_PUBLIC_API_URL || 'https://echonet-yqep.onrender.com';
+      
+      const response = await fetch(`${apiUrl}/api/send-otp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifier }),
+      });
+      const data = await response.json();
+      
+      if (response.ok) {
+        setShowOtp(true);
+        setMessage(`OTP sent! (Dev: ${data.devOtp})`);
+      } else {
+        setMessage(`Error: ${data.error || 'Failed to send OTP'}`);
+      }
+    } catch (error: any) {
+      setMessage('Network error. Make sure the API is running.');
+      setErrorDetails(error.message || '');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleAuth = async () => {
-    if (!email || !password) {
-      setMessage('Please enter both email and password');
+    if (isLogin && showOtp) {
+      if (!otp) {
+        setMessage('Please enter the OTP');
+        return;
+      }
+    } else if (!identifier || !password) {
+      setMessage('Please enter both email/mobile and password');
       setErrorDetails('');
       return;
     }
@@ -56,6 +98,10 @@ function AuthScreen({ login }: { login: Function }) {
         : process.env.EXPO_PUBLIC_API_URL || 'https://echonet-yqep.onrender.com';
       
       const endpoint = isLogin ? '/api/login' : '/api/signup';
+      const bodyParams = isLogin && showOtp 
+        ? { identifier, otp, useOtp: true }
+        : { identifier, password };
+      
       console.log(`Authenticating with ${apiUrl}${endpoint}`);
       
       const response = await fetch(`${apiUrl}${endpoint}`, {
@@ -63,13 +109,13 @@ function AuthScreen({ login }: { login: Function }) {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify(bodyParams),
       });
 
       const data = await response.json();
 
       if (response.ok) {
-        await login({ id: data.user.id, email: data.user.email });
+        await login({ id: data.user.id, email: data.user.email || data.user.mobile });
       } else {
         setMessage(`Error: ${data.error || 'Authentication failed'}`);
         if (data.details) {
@@ -123,28 +169,51 @@ function AuthScreen({ login }: { login: Function }) {
 
             <TextInput
               style={[styles.input, { color: Colors[colorScheme ?? 'light'].text }]}
-              placeholder="Email address"
+              placeholder="Email or Mobile Number"
               placeholderTextColor="#888"
-              value={email}
-              onChangeText={setEmail}
-              keyboardType="email-address"
+              value={identifier}
+              onChangeText={setIdentifier}
+              keyboardType="default"
               autoCapitalize="none"
             />
 
-            <TextInput
-              style={[styles.input, { color: Colors[colorScheme ?? 'light'].text }]}
-              placeholder="Password"
-              placeholderTextColor="#888"
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry
-            />
+            {!showOtp && (
+              <TextInput
+                style={[styles.input, { color: Colors[colorScheme ?? 'light'].text }]}
+                placeholder="Password"
+                placeholderTextColor="#888"
+                value={password}
+                onChangeText={setPassword}
+                secureTextEntry
+              />
+            )}
+
+            {showOtp && (
+              <TextInput
+                style={[styles.input, { color: Colors[colorScheme ?? 'light'].text }]}
+                placeholder="Enter 6-digit OTP"
+                placeholderTextColor="#888"
+                value={otp}
+                onChangeText={setOtp}
+                keyboardType="numeric"
+              />
+            )}
 
             {message ? (
-              <ThemedText style={[styles.message, message.startsWith('Success') ? styles.success : styles.error]}>
+              <ThemedText style={[styles.message, message.startsWith('Success') || message.startsWith('OTP') ? styles.success : styles.error]}>
                 {message}
               </ThemedText>
             ) : null}
+
+            {!showOtp && isLogin && (
+              <TouchableOpacity 
+                style={[styles.button, { backgroundColor: '#128C7E', marginTop: 0 }, loading && styles.buttonDisabled]} 
+                onPress={handleSendOtp}
+                disabled={loading}
+              >
+                <ThemedText style={styles.buttonText}>LOGIN WITH OTP</ThemedText>
+              </TouchableOpacity>
+            )}
 
             <TouchableOpacity 
               style={[styles.button, loading && styles.buttonDisabled]} 
@@ -155,10 +224,18 @@ function AuthScreen({ login }: { login: Function }) {
                 <ActivityIndicator color="#fff" />
               ) : (
                 <ThemedText style={styles.buttonText}>
-                  {isLogin ? 'LOG IN' : 'SIGN UP'}
+                  {showOtp ? 'VERIFY OTP & LOG IN' : (isLogin ? 'LOG IN WITH PASSWORD' : 'SIGN UP')}
                 </ThemedText>
               )}
             </TouchableOpacity>
+
+            {showOtp && (
+              <TouchableOpacity onPress={() => setShowOtp(false)}>
+                <ThemedText style={{textAlign: 'center', marginTop: 15, color: '#888'}}>
+                  Use password instead
+                </ThemedText>
+              </TouchableOpacity>
+            )}
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
