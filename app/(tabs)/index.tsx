@@ -1,18 +1,18 @@
-import { useState, useEffect, useCallback } from 'react';
-import { StyleSheet, TextInput, TouchableOpacity, View, ActivityIndicator, Platform, FlatList, Image } from 'react-native';
-import { useTheme } from '@/context/ThemeContext';
-import { useRouter, useFocusEffect } from 'expo-router';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { useAuth } from '@/context/AuthContext';
-import { useSocket } from '@/context/SocketContext';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { Colors } from '@/constants/theme';
+import { useAuth } from '@/context/AuthContext';
+import { useSocket } from '@/context/SocketContext';
+import { useTheme } from '@/context/ThemeContext';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, FlatList, Image, Platform, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
 
 export default function HomeScreen() {
   const { user, login, isLoading: authLoading } = useAuth();
-  
+
   if (authLoading) {
     return (
       <ThemedView style={styles.container}>
@@ -28,7 +28,7 @@ export default function HomeScreen() {
   return <ChatList />;
 }
 
-import { ScrollView, KeyboardAvoidingView } from 'react-native';
+import { KeyboardAvoidingView, ScrollView } from 'react-native';
 
 function AuthScreen({ login }: { login: Function }) {
   const [isLogin, setIsLogin] = useState(true);
@@ -54,14 +54,14 @@ function AuthScreen({ login }: { login: Function }) {
       const apiUrl = Platform.OS === 'web'
         ? window.location.origin
         : process.env.EXPO_PUBLIC_API_URL || 'https://echonet-yqep.onrender.com';
-      
+
       const response = await fetch(`${apiUrl}/api/send-otp`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ identifier }),
       });
       const data = await response.json();
-      
+
       if (response.ok) {
         setShowOtp(true);
         setMessage(`OTP sent! (Dev: ${data.devOtp})`);
@@ -96,14 +96,14 @@ function AuthScreen({ login }: { login: Function }) {
       const apiUrl = Platform.OS === 'web'
         ? window.location.origin
         : process.env.EXPO_PUBLIC_API_URL || 'https://echonet-yqep.onrender.com';
-      
+
       const endpoint = isLogin ? '/api/login' : '/api/signup';
-      const bodyParams = isLogin && showOtp 
+      const bodyParams = isLogin && showOtp
         ? { identifier, otp, useOtp: true }
         : { identifier, password };
-      
+
       console.log(`Authenticating with ${apiUrl}${endpoint}`);
-      
+
       const response = await fetch(`${apiUrl}${endpoint}`, {
         method: 'POST',
         headers: {
@@ -133,12 +133,12 @@ function AuthScreen({ login }: { login: Function }) {
 
   return (
     <ThemedView style={styles.container}>
-      <KeyboardAvoidingView 
+      <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={{ flex: 1 }}
         keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
       >
-        <ScrollView 
+        <ScrollView
           contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}
           keyboardShouldPersistTaps="handled"
         >
@@ -147,20 +147,20 @@ function AuthScreen({ login }: { login: Function }) {
               <IconSymbol size={80} name="bubble.left.and.bubble.right.fill" color="#25D366" />
               <ThemedText type="title" style={styles.title}>minichat</ThemedText>
             </View>
-            
+
             <ThemedText style={styles.subtitle}>
               {isLogin ? 'Sign in to your account' : 'Sign up for a new account'}
             </ThemedText>
 
             <View style={styles.tabContainer}>
-              <TouchableOpacity 
-                style={[styles.tab, isLogin && styles.activeTab]} 
+              <TouchableOpacity
+                style={[styles.tab, isLogin && styles.activeTab]}
                 onPress={() => { setIsLogin(true); setMessage(''); setErrorDetails(''); }}
               >
                 <ThemedText style={[styles.tabText, isLogin && styles.activeTabText]}>Login</ThemedText>
               </TouchableOpacity>
-              <TouchableOpacity 
-                style={[styles.tab, !isLogin && styles.activeTab]} 
+              <TouchableOpacity
+                style={[styles.tab, !isLogin && styles.activeTab]}
                 onPress={() => { setIsLogin(false); setMessage(''); setErrorDetails(''); }}
               >
                 <ThemedText style={[styles.tabText, !isLogin && styles.activeTabText]}>Sign Up</ThemedText>
@@ -206,8 +206,8 @@ function AuthScreen({ login }: { login: Function }) {
             ) : null}
 
             {!showOtp && isLogin && (
-              <TouchableOpacity 
-                style={[styles.button, { backgroundColor: '#128C7E', marginTop: 0 }, loading && styles.buttonDisabled]} 
+              <TouchableOpacity
+                style={[styles.button, { backgroundColor: '#128C7E', marginTop: 0 }, loading && styles.buttonDisabled]}
                 onPress={handleSendOtp}
                 disabled={loading}
               >
@@ -215,8 +215,8 @@ function AuthScreen({ login }: { login: Function }) {
               </TouchableOpacity>
             )}
 
-            <TouchableOpacity 
-              style={[styles.button, loading && styles.buttonDisabled]} 
+            <TouchableOpacity
+              style={[styles.button, loading && styles.buttonDisabled]}
               onPress={handleAuth}
               disabled={loading}
             >
@@ -231,7 +231,7 @@ function AuthScreen({ login }: { login: Function }) {
 
             {showOtp && (
               <TouchableOpacity onPress={() => setShowOtp(false)}>
-                <ThemedText style={{textAlign: 'center', marginTop: 15, color: '#888'}}>
+                <ThemedText style={{ textAlign: 'center', marginTop: 15, color: '#888' }}>
                   Use password instead
                 </ThemedText>
               </TouchableOpacity>
@@ -249,14 +249,14 @@ function ChatList() {
   const [isSelectingContact, setIsSelectingContact] = useState(false);
   const [isSearching, setIsSearching] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  
+
   const router = useRouter();
   const { user: currentUser, logout } = useAuth();
   const { toggleTheme } = useTheme();
   const { socket } = useSocket() || { socket: null };
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme ?? 'light'];
- 
+
   useEffect(() => {
     if (socket) {
       socket.on('receive_message', fetchUsers);
@@ -274,7 +274,7 @@ function ChatList() {
     }, [isSelectingContact, currentUser?.id])
   );
 
-  const filteredUsers = users.filter((u: any) => 
+  const filteredUsers = users.filter((u: any) =>
     (u.name || u.email).toLowerCase().includes(searchQuery.toLowerCase())
   );
 
@@ -284,12 +284,12 @@ function ChatList() {
       const apiUrl = Platform.OS === 'web'
         ? window.location.origin
         : process.env.EXPO_PUBLIC_API_URL || 'https://echonet-yqep.onrender.com';
-      
+
       const cleanId = String(currentUser?.id).replace(/['"]+/g, '').trim();
       const endpoint = isSelectingContact ? '/api/users' : `/api/chats?userId=${cleanId}`;
       const response = await fetch(`${apiUrl}${endpoint}`);
       const data = await response.json();
-      
+
       if (Array.isArray(data)) {
         const otherUsers = data.filter((u: any) => (u.id || u._id) !== (currentUser?.id || ''));
         setUsers(otherUsers);
@@ -309,7 +309,7 @@ function ChatList() {
   const renderItem = ({ item }: { item: any }) => {
     const displayName = item.name || item.email.split('@')[0];
     return (
-      <TouchableOpacity 
+      <TouchableOpacity
         style={[styles.chatItem, { borderBottomColor: theme.border }]}
         onPress={() => onSelectContact(item.id || item._id)}
         activeOpacity={0.7}
@@ -386,7 +386,7 @@ function ChatList() {
           </View>
         )}
       </View>
-      
+
       {loading ? (
         <ActivityIndicator size="large" color="#25D366" style={{ marginTop: 50 }} />
       ) : (
