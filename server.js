@@ -194,7 +194,7 @@ app.get('/api/messages', async (req, res) => {
 
 // Health check route
 app.get('/', (req, res) => {
-  res.send('EchoNet Server is Running Successfully! 🚀');
+  res.send('minichat Server is Running Successfully! 🚀');
 });
 
 const server = http.createServer(app);

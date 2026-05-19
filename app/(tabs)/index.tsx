@@ -99,7 +99,7 @@ function AuthScreen({ login }: { login: Function }) {
           <View style={styles.formContainer}>
             <View style={styles.logoContainer}>
               <IconSymbol size={80} name="bubble.left.and.bubble.right.fill" color="#25D366" />
-              <ThemedText type="title" style={styles.title}>EchoNet</ThemedText>
+              <ThemedText type="title" style={styles.title}>minichat</ThemedText>
             </View>
             
             <ThemedText style={styles.subtitle}>
@@ -294,7 +294,7 @@ function ChatList() {
               )}
               <View>
                 <ThemedText style={[styles.headerTitle, { color: theme.headerText }]}>
-                  {isSelectingContact ? 'Select contact' : 'EchoNet'}
+                  {isSelectingContact ? 'Select contact' : 'minichat'}
                 </ThemedText>
                 {isSelectingContact && (
                   <ThemedText style={{ color: theme.headerText, fontSize: 12 }}>{users.length} contacts</ThemedText>

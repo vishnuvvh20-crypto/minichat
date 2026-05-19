@@ -157,7 +157,7 @@ export default function ProfileScreen() {
       </View>
 
       <ThemedText style={[styles.footerText, { color: theme.secondaryText }]}>
-        EchoNet v1.0.0
+        minichat v1.0.0
       </ThemedText>
     </ThemedView>
   );
